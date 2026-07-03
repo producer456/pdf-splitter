@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF Splitter — for NotebookLM</title>
+<meta name="description" content="Split a big PDF into smaller parts that fit inside NotebookLM. Runs entirely in your browser — your files never leave your computer.">
+<style>
+  :root{
+    --ink:#1d1b16;
+    --muted:#6b6459;
+    --paper:#f7f3ec;
+    --card:#fffdf8;
+    --line:#e7ded0;
+    --accent:#b5561e;      /* warm terracotta */
+    --accent-soft:#f4e3d6;
+    --ok:#3f7d4e;
+    --shadow:0 1px 2px rgba(40,30,15,.06), 0 12px 30px rgba(40,30,15,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(1200px 600px at 85% -10%, #fbeede 0%, transparent 60%),
+      radial-gradient(900px 500px at -10% 10%, #eef3ea 0%, transparent 55%),
+      var(--paper);
+    line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:760px;margin:0 auto;padding:40px 22px 80px}
+  header .eyebrow{
+    font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--accent);font-weight:700;margin:0 0 8px;
+  }
+  h1{font-size:34px;line-height:1.12;margin:0 0 10px;letter-spacing:-.02em}
+  .lede{font-size:17px;color:var(--muted);margin:0 0 6px;max-width:56ch}
+  .hi{
+    display:inline-block;margin-top:16px;font-size:14px;color:var(--muted);
+    background:var(--accent-soft);border:1px solid #eecfb8;color:#7c3d15;
+    padding:8px 14px;border-radius:999px;
+  }
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:16px;
+    box-shadow:var(--shadow);padding:22px;margin:26px 0;
+  }
+  /* dropzone */
+  #drop{
+    border:2px dashed #d8c9b3;border-radius:14px;background:#fffef9;
+    padding:34px 20px;text-align:center;cursor:pointer;transition:.15s;
+  }
+  #drop:hover,#drop.drag{border-color:var(--accent);background:#fff8ef}
+  #drop .big{font-size:17px;font-weight:600;margin:6px 0 2px}
+  #drop .sub{font-size:13px;color:var(--muted)}
+  .glyph{font-size:30px}
+  .controls{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;margin-top:18px}
+  .field{display:flex;flex-direction:column;gap:6px}
+  .field label{font-size:12px;font-weight:700;letter-spacing:.03em;color:var(--muted);text-transform:uppercase}
+  .field input{
+    font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#fff;width:120px;
+  }
+  .preset{font-size:12px;color:var(--muted)}
+  .preset b{color:var(--accent)}
+  button.go{
+    font:inherit;font-weight:700;border:0;border-radius:10px;cursor:pointer;
+    background:var(--accent);color:#fff;padding:11px 20px;box-shadow:0 6px 16px rgba(181,86,30,.28);
+    transition:.15s;
+  }
+  button.go:hover{filter:brightness(1.05)}
+  button.go:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+  .filemeta{font-size:14px;color:var(--muted);margin-top:14px;min-height:20px}
+  .filemeta b{color:var(--ink)}
+  /* results */
+  #status{font-size:14px;color:var(--muted);margin:14px 0 0;white-space:pre-line}
+  .part{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    border:1px solid var(--line);border-radius:11px;padding:12px 14px;margin-top:10px;background:#fff;
+  }
+  .part .meta{font-size:13px;color:var(--muted)}
+  .part .name{font-weight:600;color:var(--ink)}
+  .part a.dl{
+    text-decoration:none;font-weight:700;font-size:13px;color:#fff;background:var(--ok);
+    padding:8px 14px;border-radius:8px;white-space:nowrap;
+  }
+  .part a.dl:hover{filter:brightness(1.05)}
+  .zipall{margin-top:14px}
+  .zipall button{
+    font:inherit;font-weight:700;border:1px solid var(--line);background:#fff;color:var(--ink);
+    padding:9px 16px;border-radius:9px;cursor:pointer;
+  }
+  .warn{color:#9a4a10;background:#fdefe0;border:1px solid #f0d6bd;padding:10px 12px;border-radius:9px;font-size:13px;margin-top:10px}
+  /* prose sections */
+  h2{font-size:21px;margin:34px 0 6px;letter-spacing:-.01em}
+  h2 .num{color:var(--accent);font-weight:800;margin-right:8px}
+  ol,ul{padding-left:22px;margin:10px 0}
+  li{margin:7px 0}
+  .why{background:#eef3ea;border:1px solid #d8e3d1;border-radius:14px;padding:20px 22px}
+  .why h2{margin-top:0}
+  .privacy{font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center;margin-top:8px}
+  .privacy .lock{color:var(--ok);font-weight:700}
+  code{background:#f0e9dc;padding:1px 6px;border-radius:5px;font-size:.9em}
+  footer{margin-top:46px;font-size:13px;color:var(--muted);text-align:center}
+  a{color:var(--accent)}
+  .kbd{font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <p class="eyebrow">PDF Splitter</p>
+    <h1>Split a big PDF into parts that fit in NotebookLM</h1>
+    <p class="lede">Drop in one large PDF and get back several smaller PDFs, each kept under a size limit. Everything happens right here in your browser.</p>
+    <span class="hi">👋 Hi Elia — made this for you. No install, nothing to sign up for.</span>
+  </header>
+
+  <!-- TOOL -->
+  <section class="card" aria-label="Splitter tool">
+    <div id="drop">
+      <div class="glyph">📄➜✂️</div>
+      <div class="big">Drop your PDF here</div>
+      <div class="sub">or click to choose a file · <span class="kbd">stays on your device</span></div>
+      <input id="file" type="file" accept="application/pdf,.pdf" hidden>
+    </div>
+
+    <div class="controls">
+      <div class="field">
+        <label for="limit">Max size per part (MB)</label>
+        <input id="limit" type="number" min="1" step="1" value="200">
+      </div>
+      <div class="field" style="flex:1">
+        <span class="preset">NotebookLM caps each source at <b>200&nbsp;MB</b>, so 200 is a safe default. Lower it (e.g. 190) if a part gets rejected for being right at the edge.</span>
+      </div>
+      <button id="run" class="go" disabled>Split PDF</button>
+    </div>
+
+    <div class="filemeta" id="filemeta"></div>
+    <div id="status"></div>
+    <div id="results"></div>
+    <div class="zipall" id="zipwrap" hidden>
+      <button id="zip">⬇︎ Download all parts (.zip)</button>
+    </div>
+
+    <p class="privacy"><span class="lock">🔒 Private:</span> your PDF is processed on your own computer and is never uploaded to any server.</p>
+  </section>
+
+  <!-- HOW TO USE -->
+  <h2><span class="num">1</span>How to use it</h2>
+  <ol>
+    <li>Click the box above (or drag your PDF onto it) and pick the big PDF you want to split.</li>
+    <li>Leave the limit at <b>200 MB</b> for NotebookLM, or type a smaller number.</li>
+    <li>Press <b>Split PDF</b>. After a moment you'll see one download button per part (<code>yourfile_part01.pdf</code>, <code>_part02.pdf</code>, …).</li>
+    <li>Click each <b>Download</b> button — or use <b>Download all parts (.zip)</b> to grab them at once.</li>
+  </ol>
+  <p class="kbd">Big files take a little while — the page is doing real work locally, so give it a few seconds and don't close the tab.</p>
+
+  <!-- NOTEBOOKLM -->
+  <section class="why" style="margin-top:26px">
+    <h2><span class="num">2</span>Using this with NotebookLM</h2>
+    <p><b>Why you'd need it:</b> NotebookLM won't accept a single source that's too large (its per-source limit is about 200&nbsp;MB, and very long PDFs can also hit its page limit). If your textbook, lecture pack, or scanned reader is bigger than that, NotebookLM simply refuses the upload. Splitting it into parts gets every page in.</p>
+    <p><b>How to load the parts:</b></p>
+    <ol>
+      <li>Open <a href="https://notebooklm.google.com" target="_blank" rel="noopener">notebooklm.google.com</a> and open (or create) your notebook.</li>
+      <li>Click <b>+ Add source</b> → <b>Upload / PDF</b>.</li>
+      <li>Upload <code>part01</code>. Then <b>Add source</b> again for <code>part02</code>, and so on — each part becomes its own source in the same notebook.</li>
+      <li>That's it. NotebookLM treats them as one body of material: your chat, summaries, and citations reach across all the parts together.</li>
+    </ol>
+    <p class="kbd">Tip: because the parts are split in page order, they stay in sequence (part01 = the first pages, and so on), so citations still point to the right place in your reading.</p>
+  </section>
+
+  <footer>
+    Made for studying · runs 100% in your browser · nothing is uploaded.
+  </footer>
+</div>
+
+<!-- libs -->
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+const { PDFDocument } = PDFLib;
+
+const dropEl   = document.getElementById('drop');
+const fileEl   = document.getElementById('file');
+const limitEl  = document.getElementById('limit');
+const runEl    = document.getElementById('run');
+const metaEl   = document.getElementById('filemeta');
+const statusEl = document.getElementById('status');
+const resEl    = document.getElementById('results');
+const zipWrap  = document.getElementById('zipwrap');
+const zipBtn   = document.getElementById('zip');
+
+let pickedFile = null;
+let producedParts = [];   // {name, bytes}
+let baseName = 'document';
+
+const mb = b => (b/1024/1024).toFixed(1);
+
+function setFile(f){
+  if(!f) return;
+  if(f.type && f.type!=='application/pdf' && !f.name.toLowerCase().endsWith('.pdf')){
+    metaEl.innerHTML = '⚠️ That doesn\'t look like a PDF. Please choose a .pdf file.';
+    pickedFile=null; runEl.disabled=true; return;
+  }
+  pickedFile=f;
+  baseName = f.name.replace(/\.pdf$/i,'') || 'document';
+  metaEl.innerHTML = `Selected: <b>${f.name}</b> — ${mb(f.size)} MB`;
+  runEl.disabled=false;
+  resEl.innerHTML=''; statusEl.textContent=''; zipWrap.hidden=true; producedParts=[];
+}
+
+// pickers
+dropEl.addEventListener('click', ()=>fileEl.click());
+fileEl.addEventListener('change', e=>setFile(e.target.files[0]));
+['dragenter','dragover'].forEach(ev=>dropEl.addEventListener(ev, e=>{e.preventDefault();dropEl.classList.add('drag');}));
+['dragleave','drop'].forEach(ev=>dropEl.addEventListener(ev, e=>{e.preventDefault();dropEl.classList.remove('drag');}));
+dropEl.addEventListener('drop', e=>{ if(e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]); });
+
+runEl.addEventListener('click', run);
+
+async function run(){
+  if(!pickedFile) return;
+  const limitMb = parseFloat(limitEl.value);
+  if(!(limitMb>0)){ alert('Enter a size limit greater than 0.'); return; }
+  const limit = Math.floor(limitMb*1024*1024);
+
+  runEl.disabled=true; resEl.innerHTML=''; zipWrap.hidden=true; producedParts=[];
+  statusEl.textContent='Reading PDF…';
+
+  try{
+    const bytes = new Uint8Array(await pickedFile.arrayBuffer());
+    const src = await PDFDocument.load(bytes, { ignoreEncryption:true });
+    const n = src.getPageCount();
+    const srcSize = bytes.byteLength;
+
+    statusEl.textContent = `Source: ${mb(srcSize)} MB, ${n} pages.`;
+
+    if(srcSize <= limit){
+      statusEl.textContent += `\nAlready under ${limitMb} MB — no split needed. You can upload the original as-is.`;
+      // still offer it back as a single "part" for convenience
+      addPart(`${baseName}.pdf`, bytes, n);
+      finish(1);
+      return;
+    }
+
+    // Greedy fill: mirror of split_pdf.py — fill each part as close to the
+    // limit as possible without going over, checking size only when close.
+    const avgPerPage = srcSize / n;
+    const checkThreshold = 0.55 * limit;
+
+    let outDoc = await PDFDocument.create();
+    let partStart = 0;        // first source-page index in current part
+    let pagesInPart = 0;
+    let partCount = 0;
+
+    async function copyRange(a, b){ // pages [a,b)
+      const doc = await PDFDocument.create();
+      const idxs=[]; for(let j=a;j<b;j++) idxs.push(j);
+      const pages = await doc.copyPages(src, idxs);
+      pages.forEach(p=>doc.addPage(p));
+      return doc;
+    }
+    async function flush(a, b){    // write part from pages [a,b)
+      const doc = await copyRange(a,b);
+      const out = await doc.save();
+      partCount++;
+      const name = `${baseName}_part${String(partCount).padStart(2,'0')}.pdf`;
+      addPart(name, out, b-a);
+      return out.byteLength;
+    }
+
+    for(let i=0;i<n;i++){
+      const [pg] = await outDoc.copyPages(src,[i]);
+      outDoc.addPage(pg);
+      pagesInPart++;
+      statusEl.textContent = `Source: ${mb(srcSize)} MB, ${n} pages.\nWorking… page ${i+1} of ${n}, ${partCount} part(s) written.`;
+      await new Promise(r=>setTimeout(r));   // let UI paint
+
+      if(pagesInPart>1 && pagesInPart*avgPerPage>checkThreshold){
+        const trial = await outDoc.save();
+        if(trial.byteLength>limit){
+          // last page pushed us over: flush [partStart, i), start fresh at i
+          await flush(partStart, i);
+          outDoc = await copyRange(i, i+1);
+          partStart = i;
+          pagesInPart = 1;
+          const single = await outDoc.save();
+          if(single.byteLength>limit){
+            warn(`Page ${i+1} alone is larger than ${limitMb} MB — it was written as an over-size part on its own.`);
+            await flush(i, i+1);
+            outDoc = await PDFDocument.create();
+            partStart = i+1;
+            pagesInPart = 0;
+          }
+        }
+      }
+    }
+    if(pagesInPart>0){ await flush(partStart, n); }
+
+    finish(partCount);
+  }catch(err){
+    console.error(err);
+    statusEl.textContent = '❌ Something went wrong: ' + (err.message||err) +
+      '\nIf the PDF is password-protected, remove the password first and try again.';
+    runEl.disabled=false;
+  }
+}
+
+function addPart(name, bytes, pages){
+  producedParts.push({name, bytes});
+  const url = URL.createObjectURL(new Blob([bytes], {type:'application/pdf'}));
+  const row = document.createElement('div');
+  row.className='part';
+  row.innerHTML = `<div><div class="name">${name}</div>
+      <div class="meta">${mb(bytes.byteLength)} MB · ${pages} page${pages===1?'':'s'}</div></div>`;
+  const a=document.createElement('a');
+  a.className='dl'; a.href=url; a.download=name; a.textContent='Download';
+  row.appendChild(a);
+  resEl.appendChild(row);
+}
+
+function warn(msg){
+  const w=document.createElement('div'); w.className='warn'; w.textContent='⚠️ '+msg;
+  resEl.appendChild(w);
+}
+
+function finish(count){
+  statusEl.textContent += `\n✅ Done — ${count} part${count===1?'':'s'} ready below.`;
+  runEl.disabled=false;
+  if(producedParts.length>1) zipWrap.hidden=false;
+}
+
+zipBtn.addEventListener('click', async ()=>{
+  if(!producedParts.length) return;
+  zipBtn.disabled=true; zipBtn.textContent='Zipping…';
+  const zip = new JSZip();
+  producedParts.forEach(p=>zip.file(p.name, p.bytes));
+  const blob = await zip.generateAsync({type:'blob'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`${baseName}_parts.zip`;
+  a.click();
+  zipBtn.disabled=false; zipBtn.textContent='⬇︎ Download all parts (.zip)';
+});
+</script>
+</body>
+</html>
